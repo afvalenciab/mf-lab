@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Micro Frontends · Fundamentos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080c1a; --panel:#111936; --panel2:#18224a; --line:#26315c; --text:#e8edf9; --muted:#9ba7c8; --dim:#66729a;
+  --host:#818cf8; --dash:#2dd4bf; --tx:#fbbf24; --cus:#fb7185; --rep:#c084fc;
+  --ok:#34d399; --bad:#f87171; --warn:#fbbf24;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#03050c;color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform:translate(-50%,-50%) scale(var(--s,1));}
+
+/* ---------- slides ---------- */
+.slide{position:absolute;inset:0;padding:60px 96px 84px;opacity:0;visibility:hidden;transform:translateX(56px);
+  transition:opacity .55s ease,transform .6s cubic-bezier(.2,.7,.2,1),visibility .6s;
+  background:radial-gradient(1100px 650px at 88% -12%,rgba(129,140,248,.17),transparent 60%),
+             radial-gradient(900px 600px at -12% 112%,rgba(45,212,191,.10),transparent 60%),var(--bg);overflow:hidden}
+.slide::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);
+  background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 30%,transparent 80%);mask-image:radial-gradient(ellipse at 50% 40%,#000 30%,transparent 80%)}
+.slide>*{position:relative}
+.slide.active{opacity:1;visibility:visible;transform:none}
+.slide.past{transform:translateX(-56px)}
+.r{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--d,0) * 85ms + 120ms)}
+.slide.active .r{opacity:1;transform:none}
+
+.kicker{font:600 15px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--k,var(--host));display:flex;align-items:center;gap:12px}
+.kicker::before{content:"";width:28px;height:2px;background:currentColor}
+h1{font-size:128px;line-height:.92;letter-spacing:-.045em;margin:26px 0 22px;font-weight:800}
+h2{font-size:50px;line-height:1.08;letter-spacing:-.025em;margin:14px 0 0;font-weight:750}
+h3{font-size:24px;margin:0 0 10px;letter-spacing:-.01em}
+p{font-size:21px;line-height:1.55;color:var(--muted);margin:0 0 14px}
+.lead{font-size:25px;line-height:1.5;color:var(--muted)}
+b,strong{color:var(--text);font-weight:650}
+code,.mono{font-family:var(--mono)}
+code{font-size:.88em;background:rgba(129,140,248,.12);border:1px solid rgba(129,140,248,.25);padding:1px 7px;border-radius:6px;color:#c7cdfd}
+.grad{background:linear-gradient(90deg,var(--host),var(--dash) 40%,var(--tx) 70%,var(--cus));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sh{margin-bottom:34px}
+.sf{position:absolute;left:96px;right:96px;bottom:30px;display:flex;justify-content:space-between;align-items:center;font:500 14px var(--mono);color:var(--dim)}
+.sf .dots{display:flex;gap:6px}
+.sf .dots i{width:7px;height:7px;border-radius:2px;background:var(--host)}
+.sf .dots i:nth-child(2){background:var(--dash)}.sf .dots i:nth-child(3){background:var(--tx)}.sf .dots i:nth-child(4){background:var(--cus)}.sf .dots i:nth-child(5){background:var(--rep)}
+.muted{color:var(--muted)} .dim{color:var(--dim)} .ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+
+.c-host{--c:var(--host)} .c-dash{--c:var(--dash)} .c-tx{--c:var(--tx)} .c-cus{--c:var(--cus)} .c-rep{--c:var(--rep)}
+
+.row{display:flex;gap:16px;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:20px;padding:26px 28px}
+.tag{display:inline-flex;align-items:center;gap:8px;font:600 13px/1 var(--mono);padding:7px 11px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--c,var(--host)) 50%,transparent);color:var(--c,var(--host));background:color-mix(in srgb,var(--c,var(--host)) 12%,transparent);white-space:nowrap}
+.callout{display:flex;gap:18px;align-items:flex-start;padding:20px 24px;border-radius:16px;border:1px solid color-mix(in srgb,var(--c,var(--tx)) 45%,transparent);
+  background:color-mix(in srgb,var(--c,var(--tx)) 9%,transparent);font-size:20px;line-height:1.5;color:var(--text)}
+.callout .ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--tx)) 22%,transparent);color:var(--c,var(--tx));font-weight:800;font-family:var(--mono)}
+
+.btn{font:600 16px Inter,sans-serif;padding:12px 20px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;transition:transform .15s,border-color .2s,background .2s;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{transform:translateY(-1px);border-color:#4252a0}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:linear-gradient(135deg,#6366f1,#818cf8);border-color:transparent}
+.btn.danger{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.55);color:#fecaca}
+.btn.ghost{background:transparent}
+.btn.sm{padding:9px 14px;font-size:14px;border-radius:10px}
+.btn.on{border-color:var(--c,var(--host));background:color-mix(in srgb,var(--c,var(--host)) 18%,transparent)}
+
+/* browser mock */
+.browser{border-radius:18px;border:1px solid var(--line);background:#0b1128;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.02) inset}
+.bbar{height:42px;display:flex;align-items:center;gap:8px;padding:0 16px;background:#090e21;border-bottom:1px solid var(--line)}
+.bbar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.bbar i:nth-child(2){background:#febc2e}.bbar i:nth-child(3){background:#28c840}
+.url{margin-left:14px;flex:1;height:26px;border-radius:13px;background:#131a36;display:flex;align-items:center;padding:0 14px;font:13px var(--mono);color:var(--muted);gap:2px}
+.url b{color:var(--text);font-weight:500}
+.app{display:grid;grid-template-columns:190px 1fr;grid-template-rows:54px 1fr}
+.app .top{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--line);background:rgba(129,140,248,.08)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:750;font-size:16px}
+.logo i{width:22px;height:22px;border-radius:7px;background:conic-gradient(from 200deg,var(--host),var(--dash),var(--tx),var(--cus),var(--host))}
+.avatar{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.avatar i{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#a78bfa);display:grid;place-items:center;font-style:normal;color:#fff;font-weight:700;font-size:12px}
+.app .side{border-right:1px solid var(--line);padding:14px 12px;display:flex;flex-direction:column;gap:6px;background:rgba(129,140,248,.035)}
+.nav{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:14.5px;color:var(--muted);transition:.2s}
+.nav i{width:9px;height:9px;border-radius:3px;background:var(--c)}
+.nav:hover{background:rgba(255,255,255,.04);color:var(--text)}
+.nav.on{background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--text)}
+.slot{position:relative;padding:18px}
+
+/* ---------- cover ---------- */
+.cover{display:grid;grid-template-columns:1.05fr 1fr;gap:64px;align-items:center;height:100%}
+.pills{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;height:100%}
+.tile{border-radius:14px;padding:16px;border:1.5px dashed color-mix(in srgb,var(--c) 70%,transparent);background:color-mix(in srgb,var(--c) 9%,transparent);display:flex;flex-direction:column;gap:10px;min-height:150px}
+.tile .tn{font-weight:700;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.tile .tn small{font:600 11px var(--mono);color:var(--c)}
+.tile .ph{height:9px;border-radius:5px;background:color-mix(in srgb,var(--c) 30%,transparent)}
+.tile .ph.s{width:60%}
+.slide.active .tile{animation:floatIn .8s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--ad)}
+@keyframes floatIn{from{opacity:0;transform:translateY(34px) scale(.94)}to{opacity:1;transform:none}}
+
+/* ---------- agenda ---------- */
+.agenda{display:grid;grid-template-columns:1fr 1fr;gap:16px 40px;margin-top:10px}
+.ag{all:unset;cursor:pointer;display:flex;gap:22px;align-items:center;padding:20px 24px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.02);transition:.2s}
+.ag:hover{border-color:var(--c);background:color-mix(in srgb,var(--c) 8%,transparent);transform:translateX(4px)}
+.ag .n{font:700 28px var(--mono);color:var(--c);width:48px}
+.ag .t{font-size:22px;font-weight:650}
+.ag .t small{display:block;font-size:16px;font-weight:400;color:var(--muted);margin-top:4px}
+
+/* ---------- monolith demo ---------- */
+.mono-box{border:1.5px dashed #3b4880;border-radius:22px;padding:24px;background:rgba(255,255,255,.02)}
+.mono-head{font:600 14px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px;display:flex;justify-content:space-between}
+.teams{display:grid;gap:10px}
+.team{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font-size:19px;font-weight:600;transition:.35s}
+.team .sw{width:12px;height:12px;border-radius:4px;background:var(--c)}
+.team .st{margin-left:auto;font:500 15px var(--mono);color:var(--ok)}
+.team.bad{border-color:var(--bad);background:rgba(248,113,113,.10);animation:shake .45s}
+.team.bad .st{color:var(--bad)}
+.team.wait{opacity:.55}.team.wait .st{color:var(--warn)}
+.pipe{margin-top:16px;padding:16px 20px;border-radius:14px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.4);display:flex;justify-content:space-between;align-items:center;font-size:17px;transition:.35s;gap:16px}
+.pipe b{color:var(--ok);font-family:var(--mono);font-size:15px;text-align:right}
+.pipe.bad{background:rgba(248,113,113,.1);border-color:var(--bad)}.pipe.bad b{color:var(--bad)}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.pain{display:grid;gap:14px;margin-top:6px}
+.pain div{display:flex;gap:14px;align-items:flex-start;font-size:21px;line-height:1.45;color:var(--muted)}
+.pain div i{flex:none;margin-top:6px;width:22px;height:22px;border-radius:7px;background:rgba(248,113,113,.15);border:1px solid rgba(248,113,113,.45);display:grid;place-items:center;font-style:normal;color:var(--bad);font-size:13px;font-weight:800}
+
+/* ---------- mall ---------- */
+.mall{border-radius:24px;border:1px solid var(--line);background:linear-gradient(180deg,#121a3c,#0c1330);overflow:hidden}
+.mall-roof{padding:18px 26px;display:flex;justify-content:space-between;align-items:center;background:rgba(129,140,248,.13);border-bottom:1px solid rgba(129,140,248,.35)}
+.mall-roof .name{font-weight:750;font-size:20px;display:flex;gap:12px;align-items:center}
+.open{font:600 14px var(--mono);color:var(--ok);display:flex;gap:9px;align-items:center}
+.open::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ok);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.6)}70%{box-shadow:0 0 0 10px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.stores{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:24px 26px 18px}
+.store{all:unset;cursor:pointer;border-radius:14px;background:#0a1026;border:1px solid var(--line);overflow:hidden;position:relative;height:250px;display:flex;flex-direction:column;transition:transform .25s,border-color .25s,box-shadow .4s}
+.store:hover{transform:translateY(-4px);border-color:var(--c)}
+.awning{height:34px;flex:none;background:repeating-linear-gradient(90deg,var(--c) 0 20px,color-mix(in srgb,var(--c) 45%,#fff) 20px 40px);border-radius:0 0 12px 12px}
+.store .sign{padding:14px 16px 4px;font-weight:750;font-size:18px}
+.store .own{padding:0 16px;font:500 12.5px var(--mono);color:var(--muted)}
+.store .door{margin:auto 18px 0;height:84px;border-radius:12px 12px 0 0;border:1px solid var(--line);border-bottom:0;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 22%,transparent),transparent)}
+.store .ver{position:absolute;top:46px;right:12px;font:700 12px var(--mono);color:var(--c)}
+.store .reno-l{position:absolute;inset:34px 0 0;display:none;place-items:center;background:repeating-linear-gradient(45deg,rgba(251,191,36,.22) 0 14px,rgba(5,8,20,.75) 14px 28px);font:700 15px/1.5 var(--mono);color:#fde68a;text-align:center}
+.store.reno .reno-l{display:grid}
+.store.fresh{box-shadow:0 0 0 2px var(--c),0 0 46px color-mix(in srgb,var(--c) 45%,transparent)}
+.corridor{margin:0 26px 24px;padding:14px;border-radius:12px;border:1px dashed #3b4880;text-align:center;font:500 14px var(--mono);color:var(--muted)}
+.map{display:grid;gap:14px}
+.map>div:not(.callout){display:grid;grid-template-columns:200px 30px 1fr;align-items:center;font-size:20px;padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.025);border:1px solid var(--line)}
+.map>div:not(.callout)>span:nth-child(2){color:var(--dim);text-align:center}
+.map>div:not(.callout)>span:last-child{font-weight:650}
+
+/* ---------- definition ---------- */
+.quote{font-size:40px;line-height:1.32;letter-spacing:-.015em;font-weight:600;max-width:1300px}
+.quote em{font-style:normal;color:var(--c);}
+.pillars{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:46px}
+.pillar{padding:24px;border-radius:18px;border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--c) 11%,transparent),transparent)}
+.pillar .pi{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);margin-bottom:16px}
+.pillar h3{font-size:21px}
+.pillar p{font-size:17px;margin:0}
+
+/* ---------- layers vs vertical ---------- */
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+.cmp .card{padding:24px}
+.cmp h3 span{font:600 13px var(--mono);color:var(--dim);margin-left:10px}
+.hstack{display:grid;gap:10px;margin:18px 0}
+.hbar{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center}
+.hbar b{font-size:15px}
+.hbar .segs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;height:46px}
+.hbar .segs i{border-radius:8px;background:color-mix(in srgb,var(--c) 22%,#121a38);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
+.vcols{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.vcol{display:grid;gap:6px;padding:10px;border-radius:14px;border:1.5px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 7%,transparent)}
+.vcol .vh{font-size:14px;font-weight:700;text-align:center;color:var(--c);padding:4px 0 6px}
+.vcol i{font:600 12px var(--mono);font-style:normal;height:38px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,#121a38);color:var(--text)}
+.vcol i.ui{background:var(--c);color:#0b1020;box-shadow:0 0 22px color-mix(in srgb,var(--c) 45%,transparent)}
+.verdict{display:flex;gap:12px;align-items:center;font-size:18px;padding-top:6px}
+
+/* ---------- anatomy ---------- */
+.anat{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:start}
+.anat .browser .app{height:470px}
+.zone{position:relative;border:1.5px dashed rgba(129,140,248,.55);border-radius:10px}
+.zl{position:absolute;font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--host);background:#0b1128;padding:2px 8px;border-radius:6px;border:1px solid rgba(129,140,248,.5)}
+.slotbox{height:100%;border-radius:14px;border:2px dashed var(--line);display:grid;place-items:center;text-align:center;color:var(--muted);font-size:15px;position:relative;overflow:hidden}
+.slotbox .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.slide.active .slotbox{animation:slotGlow 3.2s ease-in-out infinite}
+@keyframes slotGlow{0%,100%{border-color:var(--line)}50%{border-color:var(--dash)}}
+.roles{display:grid;gap:18px}
+.role{padding:22px 24px;border-radius:18px;border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--c) 10%,transparent),transparent)}
+.role h3{display:flex;align-items:center;gap:12px;color:var(--text)}
+.role h3 .tag{font-size:12px}
+.role ul{margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:17.5px;line-height:1.6}
+.role ul li::marker{color:var(--c)}
+.role .no{margin-top:10px;font-size:16px;color:var(--bad)}
+
+/* ---------- live host demo ---------- */
+.live{display:grid;grid-template-columns:1fr 440px;gap:28px}
+.live .app{height:560px}
+.remote{position:relative;height:100%;border-radius:14px;border:1.5px dashed var(--c);background:color-mix(in srgb,var(--c) 5%,transparent);padding:44px 18px 18px;animation:mountIn .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes mountIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.rlabel{position:absolute;top:10px;left:12px;font:700 12px var(--mono);color:#0b1020;background:var(--c);padding:4px 9px;border-radius:7px}
+.rlabel2{position:absolute;top:10px;right:12px;font:600 12px var(--mono);color:var(--c)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.kpi{padding:14px;border-radius:12px;background:#0f1734;border:1px solid var(--line)}
+.kpi small{display:block;color:var(--muted);font-size:12.5px;margin-bottom:6px}
+.kpi b{font-size:22px}
+.bars{display:flex;align-items:flex-end;gap:12px;height:220px;margin-top:18px;padding:16px;border-radius:12px;background:#0f1734;border:1px solid var(--line)}
+.bars i{flex:1;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,var(--c),color-mix(in srgb,var(--c) 30%,transparent));animation:grow .7s cubic-bezier(.2,.7,.2,1) both}
+@keyframes grow{from{transform:scaleY(0);transform-origin:bottom}to{transform:scaleY(1);transform-origin:bottom}}
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px}
+.tbl th{text-align:left;color:var(--muted);font-weight:500;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:11px 10px;border-bottom:1px solid rgba(38,49,92,.6)}
+.tbl td:last-child,.tbl th:last-child{text-align:right;font-family:var(--mono)}
+.clist{display:grid;gap:10px}
+.cli{display:flex;align-items:center;gap:14px;padding:11px 14px;border-radius:12px;background:#0f1734;border:1px solid var(--line);font-size:15px}
+.cli i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:color-mix(in srgb,var(--c) 25%,transparent);color:var(--c)}
+.cli span{margin-left:auto;color:var(--muted);font-size:13px;font-family:var(--mono)}
+.fallback{height:100%;border-radius:14px;border:1.5px solid rgba(248,113,113,.5);background:rgba(248,113,113,.06);display:grid;place-items:center;text-align:center;padding:30px;animation:mountIn .4s}
+.fallback h3{color:#fecaca}
+.skel{height:100%;border-radius:14px;border:1.5px dashed var(--line);padding:20px;display:grid;gap:14px;align-content:start}
+.skel i{height:18px;border-radius:8px;background:linear-gradient(90deg,#141c3b 0%,#1e2850 50%,#141c3b 100%);background-size:200% 100%;animation:shim 1s linear infinite}
+.skel i.b{height:150px}
+@keyframes shim{to{background-position:-200% 0}}
+.net{background:#060a17;border:1px solid var(--line);border-radius:16px;padding:16px 18px;font:13.5px/1.6 var(--mono);height:604px;display:flex;flex-direction:column}
+.net .nh{display:flex;justify-content:space-between;color:var(--muted);font-weight:600;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.net .log{flex:1;overflow:hidden;display:flex;flex-direction:column;gap:6px}
+.ln{animation:lnIn .3s both;color:var(--muted)}
+@keyframes lnIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.ln .m{color:var(--host);font-weight:700}
+.ln .sep{color:var(--dim)}
+.ctrl{display:flex;gap:10px;margin-top:12px;align-items:center}
+.switch{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.switch i{width:40px;height:22px;border-radius:11px;background:#1a2450;border:1px solid var(--line);position:relative;transition:.2s}
+.switch i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#8d98c0;transition:.2s}
+.switch.on i{background:rgba(248,113,113,.35);border-color:var(--bad)}
+.switch.on i::after{left:20px;background:var(--bad)}
+
+/* ---------- deploy lanes ---------- */
+.lanes{display:grid;gap:12px}
+.lane{display:grid;grid-template-columns:240px 1fr 120px 150px;align-items:center;gap:20px;padding:14px 20px;border-radius:16px;background:var(--panel);border:1px solid var(--line);transition:border-color .3s,box-shadow .3s}
+.lane.flash{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 34px color-mix(in srgb,var(--c) 30%,transparent)}
+.lane .nm{font-weight:700;font-size:19px;display:flex;align-items:center;gap:12px}
+.lane .nm i{width:12px;height:12px;border-radius:4px;background:var(--c)}
+.lane .nm small{display:block;font:500 12px var(--mono);color:var(--muted);margin-top:3px}
+.track{height:40px;position:relative;display:flex;align-items:center;gap:12px;padding-left:6px;overflow:hidden}
+.track::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 50%,transparent),transparent)}
+.track .dp{position:relative;flex:none;width:18px;height:18px;border-radius:50%;background:var(--c);box-shadow:0 0 0 4px #111936;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.lane .v{font:700 17px var(--mono);color:var(--c)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+.stat{padding:18px 22px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.02)}
+.stat b{font:800 36px var(--mono);display:block}
+.stat span{font-size:15px;color:var(--muted)}
+.toast{margin-top:14px;min-height:52px;padding:14px 18px;border-radius:14px;font:500 15px var(--mono);color:var(--muted);border:1px dashed var(--line)}
+.toast.go{color:var(--text);border-style:solid;border-color:color-mix(in srgb,var(--c) 60%,transparent);background:color-mix(in srgb,var(--c) 8%,transparent);animation:lnIn .3s}
+
+/* ---------- test & matrix ---------- */
+.bigq{font-size:36px;line-height:1.35;font-weight:650;letter-spacing:-.015em;padding:30px 36px;border-radius:22px;border:1px solid rgba(251,191,36,.45);background:linear-gradient(135deg,rgba(251,191,36,.12),rgba(251,191,36,.02))}
+.bigq small{display:block;font:600 14px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--tx);margin-bottom:12px}
+.mx{display:grid;grid-template-columns:170px 1fr 1fr;gap:10px}
+.mx div{padding:18px;border-radius:14px;font-size:17px;display:flex;align-items:center;justify-content:center;text-align:center;gap:10px}
+.mx .hd{font:600 13px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:8px}
+.mx .rh{justify-content:flex-start;font-weight:700;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.mx .no{background:rgba(248,113,113,.09);border:1px solid rgba(248,113,113,.4);color:#fecaca}
+.mx .yes{background:rgba(52,211,153,.09);border:1px solid rgba(52,211,153,.4);color:#bbf7d0}
+.ingr{display:grid;gap:12px}
+.ing{display:grid;grid-template-columns:52px 1fr;gap:16px;align-items:center;padding:16px 20px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.02)}
+.ing .n{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font:800 22px var(--mono);background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.ing b{font-size:19px;display:block}
+.ing span{font-size:16px;color:var(--muted)}
+
+/* ---------- flip cards ---------- */
+.flips{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.flip{perspective:1200px;height:206px;cursor:pointer}
+.flip .in{position:relative;height:100%;transition:transform .7s cubic-bezier(.3,.7,.2,1);transform-style:preserve-3d}
+.flip.on .in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:18px;padding:24px 26px;border:1px solid var(--line)}
+.face.front{background:linear-gradient(160deg,rgba(248,113,113,.10),rgba(255,255,255,.015));border-color:rgba(248,113,113,.35);display:flex;flex-direction:column;justify-content:space-between}
+.face.front .x{font:700 13px var(--mono);letter-spacing:.12em;color:var(--bad);text-transform:uppercase}
+.face.front h3{font-size:27px;margin:0}
+.face.front small{font:500 13px var(--mono);color:var(--dim)}
+.face.back{transform:rotateY(180deg);background:linear-gradient(160deg,rgba(129,140,248,.14),rgba(255,255,255,.015));border-color:rgba(129,140,248,.4);font-size:17.5px;line-height:1.55;color:var(--text);display:flex;flex-direction:column;justify-content:center}
+.face.back b{color:var(--host)}
+.yesrow{display:flex;gap:12px;align-items:center;margin-bottom:24px;flex-wrap:wrap}
+.yesrow .lbl{font:700 14px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ok);margin-right:6px}
+.yesrow .tag{--c:var(--ok);font-size:14px;padding:9px 14px}
+
+/* ---------- strategies ---------- */
+.strat{display:grid;grid-template-columns:350px 1fr;gap:30px}
+.tabs{display:grid;gap:10px;align-content:start}
+.tab{all:unset;cursor:pointer;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:18px;font-weight:650;display:flex;justify-content:space-between;align-items:center;transition:.2s}
+.tab small{font:600 11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.tab:hover{border-color:#4252a0}
+.tab.on{border-color:var(--host);background:rgba(129,140,248,.13)}
+.detail{padding:28px 32px}
+.detail h3{font-size:32px;margin-bottom:6px}
+.detail .ex{font:500 14px var(--mono);color:var(--muted)}
+.when{display:grid;grid-template-columns:repeat(3,1fr);margin:26px 0 24px;position:relative}
+.when::before{content:"";position:absolute;left:16.6%;right:16.6%;top:17px;height:2px;background:var(--line)}
+.when div{text-align:center;position:relative;font:600 14px var(--mono);color:var(--dim)}
+.when div i{display:block;margin:0 auto 10px;width:36px;height:36px;border-radius:50%;background:#121a38;border:2px solid var(--line);transition:.3s}
+.when div.on{color:var(--text)}
+.when div.on i{background:var(--host);border-color:var(--host);box-shadow:0 0 0 6px rgba(129,140,248,.18),0 0 26px rgba(129,140,248,.6)}
+.how{font-size:19px;line-height:1.55;color:var(--text);margin-bottom:22px}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.pc ul{margin:8px 0 0;padding-left:20px;font-size:16.5px;line-height:1.6;color:var(--muted)}
+.pc h4{margin:0;font:700 13px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.indep{margin-top:22px;display:flex;align-items:center;gap:12px;font-size:17px}
+
+/* ---------- layers ---------- */
+.layers{display:grid;gap:11px}
+.layer{display:grid;grid-template-columns:300px 1fr 300px;gap:24px;align-items:center;padding:16px 26px;border-radius:18px;border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));background:linear-gradient(90deg,color-mix(in srgb,var(--c) 12%,transparent),transparent 70%)}
+.layer .ln1{font-size:23px;font-weight:750}
+.layer .ln1 small{display:block;font:500 15px var(--mono);color:var(--c);margin-top:4px}
+.layer .ex{display:flex;gap:10px;flex-wrap:wrap}
+.layer .lq{font-size:16.5px;color:var(--muted);text-align:right}
+.layer.key{box-shadow:0 0 0 1.5px var(--c),0 0 40px color-mix(in srgb,var(--c) 25%,transparent)}
+
+/* ---------- tech cards ---------- */
+.techs{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.tech{padding:22px 24px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));position:relative;overflow:hidden}
+.tech::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--c)}
+.tech h3{font-size:22px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tech p{font-size:16px;line-height:1.5;margin:0 0 12px}
+.tech .meta{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.tech .meta span:nth-child(odd){font:600 12px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+.tech .meta span:nth-child(even){color:var(--text)}
+.tech.us{box-shadow:0 0 0 1.5px var(--c),0 0 36px color-mix(in srgb,var(--c) 22%,transparent)}
+
+/* ---------- MF steps ---------- */
+.mfs{display:grid;grid-template-columns:470px 1fr;gap:36px}
+.steps{display:grid;gap:8px;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;padding:12px 14px;border-radius:12px;font-size:16.5px;line-height:1.45;color:var(--dim);border:1px solid transparent;transition:.3s}
+.steps li::before{content:counter(s);width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font:700 15px var(--mono);background:#141c3b;color:var(--dim);transition:.3s}
+.steps li.done{color:var(--muted)}
+.steps li.done::before{background:rgba(129,140,248,.2);color:var(--host)}
+.steps li.cur{color:var(--text);border-color:rgba(129,140,248,.5);background:rgba(129,140,248,.08)}
+.steps li.cur::before{background:var(--host);color:#0b1020}
+.dg{position:relative;height:520px}
+.node{position:absolute;border-radius:16px;border:1px solid var(--line);background:#0d1430;transition:opacity .5s,box-shadow .5s,border-color .5s;padding:16px}
+.node .nt{font:700 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;justify-content:space-between}
+.node.lit{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 36px color-mix(in srgb,var(--c) 30%,transparent)}
+.hidden{opacity:.12}
+.files{display:grid;gap:6px;font:13.5px var(--mono)}
+.files div{display:flex;justify-content:space-between;padding:7px 10px;border-radius:8px;background:#121a38;color:var(--muted)}
+.files div.hl{color:var(--text);background:color-mix(in srgb,var(--dash) 18%,#121a38)}
+.menu{font:13.5px/1.7 var(--mono);color:var(--muted)}
+.menu .k{color:var(--dash)} .menu .s{color:#fde68a}
+.scope{display:flex;gap:12px;flex-wrap:wrap}
+.pill{font:600 13.5px var(--mono);padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:#121a38;color:var(--dim);transition:.4s}
+.pill.on{color:var(--text);border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,#121a38)}
+.minihost{height:100%;display:grid;grid-template-rows:34px 1fr;gap:10px}
+.minihost .mt{border-radius:8px;background:rgba(129,140,248,.14);display:flex;align-items:center;padding:0 12px;font:600 12px var(--mono);color:var(--host)}
+.minihost .ms{border-radius:10px;border:1.5px dashed var(--line);display:grid;place-items:center;color:var(--dim);font-size:14px;transition:.4s;position:relative;overflow:hidden}
+.minihost .ms.on{border-color:var(--dash);background:rgba(45,212,191,.07);color:var(--text)}
+.wdg{display:none;width:86%;gap:8px}
+.ms.on .wdg{display:grid;animation:mountIn .5s}
+.ms.on .ph2{display:none}
+.wdg .wb{display:flex;align-items:flex-end;gap:6px;height:90px}
+.wdg .wb i{flex:1;border-radius:4px;background:var(--dash)}
+svg.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+svg.arrows path{fill:none;stroke-width:2.5;stroke-dasharray:8 8;opacity:0;transition:opacity .4s}
+svg.arrows path.on{opacity:1;animation:dash 1s linear infinite}
+svg.arrows text{font:600 13px 'JetBrains Mono',monospace;opacity:0;transition:opacity .4s}
+svg.arrows text.on{opacity:1}
+@keyframes dash{to{stroke-dashoffset:-32}}
+
+/* ---------- mix ---------- */
+.mix{display:grid;grid-template-columns:1fr 480px;gap:34px}
+.mix .app{height:560px}
+.quad{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:14px;height:100%}
+.q{position:relative;border-radius:12px;border:1.5px dashed var(--c);background:color-mix(in srgb,var(--c) 6%,transparent);padding:42px 14px 14px;transition:.35s;overflow:hidden}
+.q .rlabel{font-size:11px}
+.q .qi{font:600 12.5px/1.6 var(--mono);color:var(--muted)}
+.q .qi b{color:var(--c);font-weight:700}
+.q .rinst{position:absolute;bottom:12px;left:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap}
+.q.err{border-style:solid;border-color:var(--bad);background:rgba(248,113,113,.10);animation:shake .45s}
+.q .errmsg{display:none;margin-top:10px;font:600 12.5px/1.5 var(--mono);color:#fecaca;background:rgba(0,0,0,.35);border-radius:8px;padding:8px 10px}
+.q.err .errmsg{display:block}
+.q.err .okmsg{display:none}
+.okmsg{margin-top:10px;font:600 12.5px/1.5 var(--mono);color:#bbf7d0}
+.choice{display:grid;gap:10px;margin:16px 0}
+.opt{all:unset;cursor:pointer;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:17px;line-height:1.4;transition:.2s}
+.opt b{display:block;font-size:18px;margin-bottom:3px}
+.opt span{color:var(--muted);font-size:15px}
+.opt.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.res{padding:16px 18px;border-radius:14px;font-size:16.5px;line-height:1.5;border:1px solid var(--line);min-height:120px}
+.res.bad{border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.07);color:#fecaca}
+.res.ok{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.07);color:#d1fae5}
+.mini-cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;font-size:14.5px;line-height:1.5;color:var(--muted)}
+.mini-cmp div{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02)}
+.mini-cmp b{display:block;font-size:14px;margin-bottom:4px}
+
+/* ---------- comms ---------- */
+.cm{position:relative;height:350px;margin-bottom:22px}
+.cbox{position:absolute;top:120px;width:400px;height:220px;border-radius:16px;border:1.5px dashed var(--c);background:color-mix(in srgb,var(--c) 6%,transparent);padding:44px 18px 16px}
+.cbox.l{left:0}.cbox.rt{right:0}
+.hostbar{position:absolute;left:0;right:0;top:0;height:60px;border-radius:14px;border:1px solid rgba(129,140,248,.5);background:rgba(129,140,248,.10);display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:16px}
+.bus{position:absolute;left:430px;right:430px;top:170px;height:110px;border-radius:16px;border:1px dashed #4252a0;display:grid;place-items:center;text-align:center;font:600 14px/1.6 var(--mono);color:var(--muted);background:rgba(255,255,255,.015)}
+.bus .evt{color:var(--tx);opacity:0;transition:opacity .3s}
+.bus.on .evt{opacity:1}
+.bus.on{border-color:var(--tx);border-style:solid;background:rgba(251,191,36,.06)}
+.pkt{position:absolute;width:20px;height:20px;border-radius:50%;background:var(--tx);box-shadow:0 0 0 6px rgba(251,191,36,.2),0 0 24px var(--tx);left:200px;top:220px;opacity:0;transition:left .7s cubic-bezier(.5,0,.3,1),top .7s cubic-bezier(.5,0,.3,1),opacity .2s;z-index:3}
+.crow{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;background:#0f1734;border:1px solid var(--line);font-size:14.5px;margin-bottom:8px;transition:.2s}
+.crow:hover,.crow.on{border-color:var(--cus);background:rgba(251,113,133,.12)}
+.crow span{font:500 12px var(--mono);color:var(--muted)}
+.txv{font-size:15px;line-height:1.6;color:var(--muted)}
+.txv b{color:var(--tx)}
+.mechs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.mech{padding:18px 20px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.02)}
+.mech h3{font-size:19px;margin-bottom:6px;display:flex;gap:10px;align-items:center}
+.mech h3 i{font:700 13px var(--mono);font-style:normal;color:var(--host);background:rgba(129,140,248,.15);border-radius:8px;padding:4px 8px}
+.mech p{font-size:15.5px;margin:0;line-height:1.5}
+
+/* ---------- tradeoffs ---------- */
+.to{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.to .card{padding:24px 28px}
+.to h3{display:flex;align-items:center;gap:12px;font-size:24px;margin-bottom:12px}
+.to h3 i{font-style:normal;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:18px}
+.lst{display:grid;gap:10px}
+.lst div{font-size:18px;line-height:1.45;color:var(--muted);padding-left:22px;position:relative}
+.lst div::before{content:"";position:absolute;left:0;top:10px;width:8px;height:8px;border-radius:2px;background:var(--c)}
+.lst b{color:var(--text)}
+.anti{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
+.anti .lbl{font:700 13px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--bad);margin-right:6px}
+.anti .tag{--c:var(--bad);font-size:13.5px}
+
+/* ---------- quiz ---------- */
+.quiz{display:grid;grid-template-columns:1.15fr 1fr;gap:36px}
+.qq{display:grid;gap:12px}
+.qrow{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;padding:16px 20px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:18.5px;line-height:1.4}
+.yn{display:flex;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.yn button{all:unset;cursor:pointer;padding:9px 16px;font:600 14px var(--mono);color:var(--dim);transition:.2s}
+.yn button.on[data-v="1"]{background:rgba(52,211,153,.2);color:var(--ok)}
+.yn button.on[data-v="0"]{background:rgba(248,113,113,.18);color:var(--bad)}
+.meter{height:16px;border-radius:8px;background:#141c3b;overflow:hidden;margin:18px 0 8px}
+.meter i{display:block;height:100%;width:0;border-radius:8px;transition:width .5s cubic-bezier(.2,.7,.2,1),background .5s}
+.mscale{display:flex;justify-content:space-between;font:500 12.5px var(--mono);color:var(--dim)}
+.vtitle{font-size:30px;font-weight:750;margin:22px 0 8px;letter-spacing:-.01em}
+
+/* ---------- summary ---------- */
+.sum{display:grid;grid-template-columns:1.25fr 1fr;gap:40px}
+.ideas{display:grid;gap:12px}
+.idea{display:grid;grid-template-columns:50px 1fr;gap:16px;align-items:center;padding:16px 20px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:19px;line-height:1.45}
+.idea i{font:800 20px var(--mono);font-style:normal;color:var(--c);width:50px;height:50px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,transparent)}
+.next li{font-size:18.5px;line-height:1.5;color:var(--muted);margin-bottom:10px}
+.next li::marker{color:var(--host)}
+
+/* ---------- end ---------- */
+.end{height:100%;display:grid;place-items:center;text-align:center}
+.end h1{font-size:150px}
+.keys{display:flex;gap:26px;justify-content:center;margin-top:30px;font:500 15px var(--mono);color:var(--dim)}
+.keys kbd{font:600 13px var(--mono);padding:4px 9px;border-radius:7px;border:1px solid var(--line);background:#121a38;color:var(--muted);margin-right:6px}
+
+/* ---------- chrome (outside stage) ---------- */
+#progress{position:fixed;left:0;top:0;height:3px;background:linear-gradient(90deg,var(--host),var(--dash),var(--tx),var(--cus));transition:width .5s cubic-bezier(.2,.7,.2,1);z-index:10}
+#ui{position:fixed;right:18px;bottom:16px;display:flex;gap:8px;align-items:center;z-index:10;opacity:.35;transition:opacity .3s}
+#ui:hover{opacity:1}
+#ui button{all:unset;cursor:pointer;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:rgba(20,28,60,.85);border:1px solid var(--line);color:var(--text);font-size:16px}
+#ui span{font:600 13px var(--mono);color:var(--muted);min-width:64px;text-align:center}
+@media print{#ui,#progress{display:none}}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="stage">
+
+<!-- 1 · PORTADA -->
+<section class="slide" data-title="Portada">
+  <div class="cover">
+    <div>
+      <div class="kicker r">Equipo Frontend · Sesión 1</div>
+      <h1 class="r" style="--d:1">Micro<br><span class="grad">Frontends</span></h1>
+      <p class="lead r" style="--d:2">Las bases: qué son, qué <b>no</b> son, qué opciones existen y qué nos permiten hacer.</p>
+      <div class="pills r" style="--d:3">
+        <span class="tag c-host">Host / Shell</span>
+        <span class="tag c-dash">Snacks</span>
+        <span class="tag c-tx">Deploy independiente</span>
+        <span class="tag c-cus">Multi-framework</span>
+      </div>
+    </div>
+    <div class="browser r" style="--d:2">
+      <div class="bbar"><i></i><i></i><i></i><div class="url">https://<b>app.empresa.com</b>/dashboard</div></div>
+      <div class="app" style="height:500px">
+        <div class="top"><div class="logo"><i></i>Plataforma</div><div class="avatar">Hola, Ana <i>AN</i></div></div>
+        <div class="side">
+          <span class="nav on c-dash"><i></i>Dashboard</span>
+          <span class="nav c-tx"><i></i>Transacciones</span>
+          <span class="nav c-cus"><i></i>Clientes</span>
+          <span class="nav c-rep"><i></i>Reportes</span>
+        </div>
+        <div class="slot">
+          <div class="tiles">
+            <div class="tile c-dash" style="--ad:.35s"><div class="tn">Dashboard <small>React 18</small></div><div class="ph"></div><div class="ph s"></div></div>
+            <div class="tile c-tx" style="--ad:.5s"><div class="tn">Transacciones <small>React 19</small></div><div class="ph"></div><div class="ph s"></div></div>
+            <div class="tile c-cus" style="--ad:.65s"><div class="tn">Clientes <small>Angular</small></div><div class="ph"></div><div class="ph s"></div></div>
+            <div class="tile c-rep" style="--ad:.8s"><div class="tn">Reportes <small>otro equipo</small></div><div class="ph"></div><div class="ph s"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · AGENDA -->
+<section class="slide" data-title="Agenda">
+  <header class="sh"><div class="kicker r">Agenda</div><h2 class="r" style="--d:1">Hoy: <span class="grad">conceptos</span>. La próxima: implementación.</h2></header>
+  <div class="agenda">
+    <button class="ag r c-host" style="--d:2" data-go="3"><span class="n">01</span><span class="t">El problema<small>Por qué existen los micro frontends</small></span></button>
+    <button class="ag r c-dash" style="--d:3" data-go="5"><span class="n">02</span><span class="t">Qué son (y qué no son)<small>Definición, analogía y cómo se divide</small></span></button>
+    <button class="ag r c-tx" style="--d:4" data-go="7"><span class="n">03</span><span class="t">Host y Snacks<small>Las piezas y cómo se ven en el navegador</small></span></button>
+    <button class="ag r c-cus" style="--d:5" data-go="9"><span class="n">04</span><span class="t">Despliegue independiente<small>La prueba que define un micro frontend</small></span></button>
+    <button class="ag r c-rep" style="--d:6" data-go="11"><span class="n">05</span><span class="t">Formas de integrar y tecnologías<small>Module Federation, Web Components, iframes…</small></span></button>
+    <button class="ag r c-dash" style="--d:7" data-go="14"><span class="n">06</span><span class="t">Mezclar frameworks y versiones<small>React 18 + React 19 + Angular en un Host</small></span></button>
+    <button class="ag r c-tx" style="--d:8;grid-column:1/-1" data-go="15"><span class="n">07</span><span class="t">Comunicación, costos y cuándo NO<small>Contratos, trade-offs y alternativas</small></span></button>
+  </div>
+</section>
+
+<!-- 3 · PROBLEMA -->
+<section class="slide" data-title="El problema">
+  <header class="sh"><div class="kicker r" style="--k:var(--bad)">01 · El problema</div><h2 class="r" style="--d:1">Un frontend, cinco equipos,<br><span style="color:var(--bad)">un solo release</span></h2></header>
+  <div class="grid2" style="grid-template-columns:1fr 1.05fr;align-items:start">
+    <div>
+      <div class="pain">
+        <div class="r" style="--d:2"><i>1</i><span>Un único <b>build</b> y un único <b>deploy</b> para todos los equipos.</span></div>
+        <div class="r" style="--d:3"><i>2</i><span>Si un equipo rompe algo, <b>bloquea el release de todos</b>.</span></div>
+        <div class="r" style="--d:4"><i>3</i><span>Publicar un cambio de una línea exige <b>coordinarse</b> con todos.</span></div>
+        <div class="r" style="--d:5"><i>4</i><span>Los deploys se vuelven grandes, poco frecuentes… y <b>dan miedo</b>.</span></div>
+      </div>
+      <div class="callout r" style="--d:6;margin-top:30px;--c:var(--host)"><span class="ic">!</span><span>El cuello de botella no es el código: es <b>cómo se organizan y publican los equipos</b>.</span></div>
+    </div>
+    <div class="r" style="--d:3">
+      <div class="mono-box">
+        <div class="mono-head"><span>Frontend monolítico</span><span>1 repo · 1 build · 1 deploy</span></div>
+        <div class="teams" id="teamsA">
+          <div class="team c-host" data-t="usuarios"><span class="sw"></span>Usuarios<span class="st">✓ listo</span></div>
+          <div class="team c-dash" data-t="dashboard"><span class="sw"></span>Dashboard<span class="st">✓ listo</span></div>
+          <div class="team c-tx" data-t="contratos"><span class="sw"></span>Contratos<span class="st">✓ listo</span></div>
+          <div class="team c-cus" data-t="clientes"><span class="sw"></span>Clientes<span class="st">✓ listo</span></div>
+          <div class="team c-rep" data-t="reportes"><span class="sw"></span>Reportes<span class="st">✓ listo</span></div>
+        </div>
+        <div class="pipe" id="pipeA"><span>Pipeline único → release de todos</span><b id="pipeAState">Listo para desplegar</b></div>
+      </div>
+      <div class="row" style="margin-top:18px">
+        <button class="btn danger" id="breakA">Contratos rompe un test</button>
+        <button class="btn ghost" id="resetA">Reiniciar</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · ANALOGÍA -->
+<section class="slide" data-title="Analogía">
+  <header class="sh"><div class="kicker r" style="--k:var(--dash)">02 · La idea</div><h2 class="r" style="--d:1">Piensa en un centro comercial</h2></header>
+  <div class="grid2" style="grid-template-columns:1.45fr 1fr;gap:44px;align-items:start">
+    <div class="r" style="--d:2">
+      <div class="mall">
+        <div class="mall-roof"><span class="name"><span class="tag c-host">Host</span>Centro comercial</span><span class="open">ABIERTO</span></div>
+        <div class="stores" id="stores">
+          <button class="store c-dash"><div class="awning"></div><div class="sign">Dashboard</div><div class="own">equipo A</div><span class="ver">v1</span><div class="door"></div><div class="reno-l">EN REMODELACIÓN<br>desplegando…</div></button>
+          <button class="store c-tx"><div class="awning"></div><div class="sign">Transacciones</div><div class="own">equipo B</div><span class="ver">v1</span><div class="door"></div><div class="reno-l">EN REMODELACIÓN<br>desplegando…</div></button>
+          <button class="store c-cus"><div class="awning"></div><div class="sign">Clientes</div><div class="own">equipo C</div><span class="ver">v1</span><div class="door"></div><div class="reno-l">EN REMODELACIÓN<br>desplegando…</div></button>
+          <button class="store c-rep"><div class="awning"></div><div class="sign">Reportes</div><div class="own">equipo D</div><span class="ver">v1</span><div class="door"></div><div class="reno-l">EN REMODELACIÓN<br>desplegando…</div></button>
+        </div>
+        <div class="corridor">pasillos · accesos · seguridad · señalización → los administra el Host</div>
+      </div>
+      <p class="dim r" style="--d:4;margin-top:14px;font-size:16px">👆 Haz clic en un local para "remodelarlo" (desplegar una nueva versión).</p>
+    </div>
+    <div class="map">
+      <div class="r" style="--d:3"><span>El edificio</span><span>→</span><span style="color:var(--host)">Host / Shell</span></div>
+      <div class="r" style="--d:4"><span>Cada local</span><span>→</span><span style="color:var(--dash)">Micro frontend (Snack)</span></div>
+      <div class="r" style="--d:5"><span>Cada marca</span><span>→</span><span style="color:var(--tx)">Un equipo dueño</span></div>
+      <div class="r" style="--d:6"><span>Remodelar</span><span>→</span><span style="color:var(--cus)">Desplegar</span></div>
+      <div class="callout r" style="--d:7;--c:var(--ok);margin-top:8px"><span class="ic">✓</span><span>Cuando una tienda remodela, <b>el centro comercial no cierra</b> y las demás tiendas siguen vendiendo.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · DEFINICIÓN -->
+<section class="slide" data-title="Definición">
+  <header class="sh"><div class="kicker r" style="--k:var(--dash)">02 · Definición</div></header>
+  <p class="quote r" style="--d:1;color:var(--text)">Un micro frontend es una parte de la interfaz, <em class="c-dash">dueña de un dominio de negocio</em>, que <em class="c-tx">un equipo</em> construye, prueba y <em class="c-cus">despliega de forma independiente</em>, y que se integra con las demás para que el usuario vea <em class="c-host">una sola aplicación</em>.</p>
+  <div class="pillars">
+    <div class="pillar c-dash r" style="--d:3"><div class="pi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><h3>Dominio de negocio</h3><p>Se divide por <b>Clientes, Pagos, Reportes</b>… no por botones ni capas técnicas.</p></div>
+    <div class="pillar c-tx r" style="--d:4"><div class="pi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.6c2.6.2 4.6 2 5.3 4.9"/></svg></div><h3>Equipo dueño</h3><p>Un equipo responde por él <b>de punta a punta</b>: código, calidad y operación.</p></div>
+    <div class="pillar c-cus r" style="--d:5"><div class="pi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg></div><h3>Deploy independiente</h3><p>Publica <b>cuando quiere</b>, sin esperar ni reconstruir a nadie más.</p></div>
+    <div class="pillar c-host r" style="--d:6"><div class="pi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/></svg></div><h3>Una sola experiencia</h3><p>El usuario <b>no nota</b> las costuras: misma navegación, sesión y estilo.</p></div>
+  </div>
+  <div class="callout r" style="--d:8;margin-top:30px"><span class="ic">💡</span><span>Los micro frontends resuelven un problema <b>organizacional</b>, no técnico. Con un solo equipo casi nunca se necesitan.</span></div>
+</section>
+
+<!-- 6 · DOMINIO VERTICAL -->
+<section class="slide" data-title="Dividir por dominio">
+  <header class="sh"><div class="kicker r" style="--k:var(--dash)">02 · Cómo se divide</div><h2 class="r" style="--d:1">Se corta en <span style="color:var(--dash)">vertical</span>, por dominio — no por capa técnica</h2></header>
+  <div class="cmp">
+    <div class="card r" style="--d:2">
+      <h3>Por capa técnica <span>(lo tradicional)</span></h3>
+      <div class="hstack">
+        <div class="hbar c-host"><b>Equipo Frontend</b><div class="segs"><i></i><i></i><i></i><i></i></div></div>
+        <div class="hbar c-rep"><b>Equipo Backend</b><div class="segs"><i></i><i></i><i></i><i></i></div></div>
+        <div class="hbar" style="--c:#64748b"><b>Equipo Datos</b><div class="segs"><i></i><i></i><i></i><i></i></div></div>
+      </div>
+      <div class="verdict"><span class="tag" style="--c:var(--bad)">✗</span><span class="muted">Una funcionalidad de negocio <b>cruza 3 equipos</b> y 3 releases.</span></div>
+    </div>
+    <div class="card r" style="--d:3">
+      <h3>Por dominio de negocio <span>(vertical)</span></h3>
+      <div class="vcols">
+        <div class="vcol c-dash"><div class="vh">Dashboard</div><i class="ui">UI</i><i>API</i><i>Datos</i></div>
+        <div class="vcol c-tx"><div class="vh">Transacc.</div><i class="ui">UI</i><i>API</i><i>Datos</i></div>
+        <div class="vcol c-cus"><div class="vh">Clientes</div><i class="ui">UI</i><i>API</i><i>Datos</i></div>
+        <div class="vcol c-rep"><div class="vh">Reportes</div><i class="ui">UI</i><i>API</i><i>Datos</i></div>
+      </div>
+      <div class="verdict"><span class="tag" style="--c:var(--ok)">✓</span><span class="muted">Un equipo entrega <b>la funcionalidad completa</b>.</span></div>
+    </div>
+  </div>
+  <div class="grid2 r" style="--d:5;margin-top:26px;gap:28px">
+    <div class="callout" style="--c:var(--dash)"><span class="ic">UI</span><span>El micro frontend es la <b>parte visual</b> de ese corte vertical (las celdas iluminadas).</span></div>
+    <div class="callout" style="--c:var(--rep)"><span class="ic">≈</span><span>Es la idea de los <b>microservicios</b> llevada al frontend… pero son independientes: puedes tener uno sin el otro.</span></div>
+  </div>
+</section>
+
+<!-- 7 · ANATOMÍA -->
+<section class="slide" data-title="Host y Snacks">
+  <header class="sh"><div class="kicker r" style="--k:var(--tx)">03 · Las piezas</div><h2 class="r" style="--d:1">Un <span style="color:var(--host)">Host</span> como contenedor y muchos <span style="color:var(--dash)">Snacks</span> adentro</h2></header>
+  <div class="anat">
+    <div class="browser r" style="--d:2">
+      <div class="bbar"><i></i><i></i><i></i><div class="url">https://<b>app.empresa.com</b>/clientes</div></div>
+      <div class="app">
+        <div class="top zone" style="border-radius:0;border-width:0 0 1.5px 0"><div class="logo"><i></i>Plataforma</div><span class="zl" style="left:200px;top:16px">Layout · Header</span><div class="avatar"><span class="zl" style="position:static">Auth / sesión</span><i>AN</i></div></div>
+        <div class="side zone" style="border-radius:0;border-width:0 1.5px 0 0">
+          <span class="zl" style="top:-11px;left:10px">Navegación</span>
+          <span class="nav c-dash" style="margin-top:12px"><i></i>Dashboard</span>
+          <span class="nav c-tx"><i></i>Transacciones</span>
+          <span class="nav on c-cus"><i></i>Clientes</span>
+          <span class="nav c-rep"><i></i>Reportes</span>
+        </div>
+        <div class="slot">
+          <div class="slotbox">
+            <div>
+              <div style="font:700 13px var(--mono);letter-spacing:.1em;color:var(--dash)">SLOT DEL HOST</div>
+              <div style="margin-top:8px;font-size:17px;color:var(--text)">Aquí se monta el Snack<br>que corresponde a la ruta</div>
+              <div class="chips"><span class="tag c-dash">dashboard</span><span class="tag c-tx">transactions</span><span class="tag c-cus">customers</span><span class="tag c-rep">reports</span></div>
+              <div style="margin-top:14px;font:500 13px var(--mono);color:var(--dim)">+ manejo de errores si un Snack falla</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="roles">
+      <div class="role c-host r" style="--d:3">
+        <h3>Host / Shell <span class="tag c-host">el contenedor</span></h3>
+        <ul><li>Es la primera app que abre el usuario.</li><li>Layout, navegación, sesión y estilos base.</li><li>Decide <b>qué Snack cargar</b> según la ruta.</li><li>Si un Snack falla, el resto sigue en pie.</li></ul>
+        <div class="no">✗ No contiene lógica de negocio de otros equipos.</div>
+      </div>
+      <div class="role c-dash r" style="--d:4">
+        <h3>Remote / Snack <span class="tag c-dash">el micro frontend</span></h3>
+        <ul><li>App completa: <b>corre sola</b> en su propio servidor de desarrollo.</li><li>Publica piezas para el Host (su <b>contrato</b>).</li><li>Tiene su propio build, versión y pipeline.</li></ul>
+        <div class="no" style="color:var(--muted)">"Remote" es el término de la industria; <b style="color:var(--dash)">Snack</b> es como le decimos nosotros.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 · DEMO NAVEGADOR -->
+<section class="slide" data-title="En el navegador">
+  <header class="sh" style="margin-bottom:24px"><div class="kicker r" style="--k:var(--tx)">03 · En vivo</div><h2 class="r" style="--d:1">Así se ve: el Host descarga cada Snack <span style="color:var(--tx)">cuando hace falta</span></h2></header>
+  <div class="live">
+    <div class="r" style="--d:2">
+      <div class="browser">
+        <div class="bbar"><i></i><i></i><i></i><div class="url">https://<b>app.empresa.com</b><b id="liveUrl" style="color:var(--dash)">/dashboard</b></div></div>
+        <div class="app">
+          <div class="top"><div class="logo"><i></i>Plataforma</div><div class="avatar">Hola, Ana <i>AN</i></div></div>
+          <div class="side" id="liveNav">
+            <button class="nav c-dash" data-r="dashboard"><i></i>Dashboard</button>
+            <button class="nav c-tx" data-r="transactions"><i></i>Transacciones</button>
+            <button class="nav c-cus" data-r="customers"><i></i>Clientes</button>
+            <button class="nav c-rep" data-r="reports"><i></i>Reportes</button>
+            <div style="margin-top:auto;font:500 11.5px/1.5 var(--mono);color:var(--dim);padding:8px">El menú y el header<br>son del Host</div>
+          </div>
+          <div class="slot" id="liveSlot"></div>
+        </div>
+      </div>
+    </div>
+    <div class="r" style="--d:3">
+      <div class="net">
+        <div class="nh"><span>Network · Host</span><span id="netCount">0 peticiones</span></div>
+        <div class="log" id="netLog"></div>
+      </div>
+      <div class="ctrl">
+        <button class="switch" id="failSw"><i></i>Simular caída de <b style="color:var(--rep)">Reportes</b></button>
+        <button class="btn sm ghost" id="clearNet" style="margin-left:auto">Limpiar</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 · DEPLOY INDEPENDIENTE -->
+<section class="slide" data-title="Despliegue independiente">
+  <header class="sh" style="margin-bottom:26px"><div class="kicker r" style="--k:var(--cus)">04 · Despliegue independiente</div><h2 class="r" style="--d:1">Cada Snack se despliega <span style="color:var(--cus)">solo</span>. El Host ni se entera.</h2></header>
+  <div class="lanes" id="lanes">
+    <div class="lane c-host r" style="--d:2" data-k="host"><div class="nm"><i></i><div>Host / Shell<small>/</small></div></div><div class="track"><span class="dp"></span></div><div class="v">v3.0.0</div><button class="btn sm">Desplegar</button></div>
+    <div class="lane c-dash r" style="--d:3" data-k="dashboard"><div class="nm"><i></i><div>Dashboard<small>/remotes/dashboard/</small></div></div><div class="track"><span class="dp"></span></div><div class="v">v1.3.0</div><button class="btn sm">Desplegar</button></div>
+    <div class="lane c-tx r" style="--d:4" data-k="transactions"><div class="nm"><i></i><div>Transacciones<small>/remotes/transactions/</small></div></div><div class="track"><span class="dp"></span></div><div class="v">v2.0.1</div><button class="btn sm">Desplegar</button></div>
+    <div class="lane c-cus r" style="--d:5" data-k="customers"><div class="nm"><i></i><div>Clientes<small>/remotes/customers/</small></div></div><div class="track"><span class="dp"></span></div><div class="v">v0.9.4</div><button class="btn sm">Desplegar</button></div>
+    <div class="lane c-rep r" style="--d:6" data-k="reports"><div class="nm"><i></i><div>Reportes<small>/remotes/reports/</small></div></div><div class="track"><span class="dp"></span></div><div class="v">v1.1.0</div><button class="btn sm">Desplegar</button></div>
+  </div>
+  <div class="stats r" style="--d:7">
+    <div class="stat"><b id="stDeploys">0</b><span>despliegues hoy</span></div>
+    <div class="stat"><b id="stRebuild" class="ok">0</b><span>rebuilds del Host provocados por un Snack</span></div>
+    <div class="stat"><b id="stMeet" class="ok">0</b><span>reuniones de coordinación necesarias</span></div>
+  </div>
+  <div class="toast r" style="--d:8" id="toast">👆 Pulsa "Desplegar" en cualquier carril.</div>
+</section>
+
+<!-- 10 · LA PRUEBA -->
+<section class="slide" data-title="La prueba">
+  <header class="sh" style="margin-bottom:24px"><div class="kicker r" style="--k:var(--cus)">04 · La prueba</div></header>
+  <div class="bigq r" style="--d:1"><small>La pregunta que define un micro frontend</small>¿Puede el equipo de Transacciones desplegar <span style="color:var(--tx)">un martes a las 3 p. m.</span>, sin avisar a nadie y sin que el Host se reconstruya?</div>
+  <div class="grid2" style="margin-top:30px;gap:44px">
+    <div class="r" style="--d:3">
+      <h3 style="margin-bottom:6px">El repositorio <span class="muted" style="font-weight:500">no</span> lo define. El pipeline, sí.</h3>
+      <p style="font-size:17px">Si todo se despliega junto, es un <b style="color:var(--bad)">monolito distribuido</b>: pagas la complejidad sin el beneficio.</p>
+      <div class="mx">
+        <div class="hd"></div><div class="hd">Un solo pipeline</div><div class="hd">Pipeline por app</div>
+        <div class="rh">Monorepo</div><div class="no">Monolito distribuido ✗</div><div class="yes">Micro frontends ✓</div>
+        <div class="rh">Varios repos</div><div class="no">Monolito distribuido ✗</div><div class="yes">Micro frontends ✓</div>
+      </div>
+    </div>
+    <div class="r" style="--d:4">
+      <h3 style="margin-bottom:14px">Los 3 ingredientes (si falta uno, no hay independencia)</h3>
+      <div class="ingr">
+        <div class="ing c-host"><span class="n">1</span><div><b>Integración en runtime</b><span>El Host no se recompila cuando cambia un Snack.</span></div></div>
+        <div class="ing c-dash"><span class="n">2</span><div><b>Ubicación propia por app</b><span>Cada Snack vive en su URL y se reemplaza solo.</span></div></div>
+        <div class="ing c-cus"><span class="n">3</span><div><b>Pipeline por app</b><span>Un cambio en Transacciones publica solo Transacciones.</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 · ESTRATEGIAS -->
+<section class="slide" data-title="Formas de integrar">
+  <header class="sh" style="margin-bottom:26px"><div class="kicker r" style="--k:var(--rep)">05 · Formas de integrar</div><h2 class="r" style="--d:1">¿<span style="color:var(--rep)">Cuándo</span> y <span style="color:var(--rep)">dónde</span> se unen las piezas?</h2></header>
+  <div class="strat">
+    <div class="tabs r" style="--d:2" id="stratTabs"></div>
+    <div class="card detail r" style="--d:3" id="stratDetail"></div>
+  </div>
+</section>
+
+<!-- 13 · CAPAS -->
+<section class="slide" data-title="No confundir capas">
+  <header class="sh" style="margin-bottom:26px"><div class="kicker r" style="--k:var(--rep)">05 · No confundir</div><h2 class="r" style="--d:1">Cuatro capas distintas que solemos <span style="color:var(--rep)">mezclar</span></h2></header>
+  <div class="layers">
+    <div class="layer c-rep r" style="--d:2"><div class="ln1">Repositorio<small>¿dónde vive el código?</small></div><div class="ex"><span class="tag c-rep">Nx</span><span class="tag c-rep">Turborepo</span><span class="tag c-rep">pnpm workspaces</span><span class="tag c-rep">multi-repo</span></div><div class="lq">Organiza el código, el grafo de dependencias y qué cambió.</div></div>
+    <div class="layer c-tx r" style="--d:3"><div class="ln1">Bundler<small>¿cómo se compila?</small></div><div class="ex"><span class="tag c-tx">Vite</span><span class="tag c-tx">Rspack</span><span class="tag c-tx">Webpack</span><span class="tag c-tx">esbuild</span></div><div class="lq">Convierte TSX y dependencias en el JS que entiende el navegador.</div></div>
+    <div class="layer c-dash r" style="--d:4"><div class="ln1">Integración<small>¿cómo se unen en el navegador?</small></div><div class="ex"><span class="tag c-dash">Module Federation</span><span class="tag c-dash">Native Federation</span><span class="tag c-dash">single-spa</span><span class="tag c-dash">Web Components</span></div><div class="lq">Descarga los Snacks en runtime y comparte dependencias.</div></div>
+    <div class="layer c-cus key r" style="--d:5"><div class="ln1">Despliegue<small>¿cómo llega a producción?</small></div><div class="ex"><span class="tag c-cus">GitHub Actions</span><span class="tag c-cus">CDN (S3 + CloudFront)</span><span class="tag c-cus">versionado</span></div><div class="lq"><b style="color:var(--cus)">Aquí se gana o se pierde</b> la independencia.</div></div>
+  </div>
+  <div class="callout r" style="--d:7;margin-top:22px;--c:var(--host)"><span class="ic">→</span><span>Micro frontends es una decisión de <b>despliegue y organización</b>. Las otras tres capas la hacen posible o más cómoda, pero no la garantizan.</span></div>
+</section>
+
+<!-- 15 · MF EN UNA IMAGEN -->
+<section class="slide" data-title="Module Federation">
+  <header class="sh" style="margin-bottom:22px"><div class="kicker r" style="--k:var(--dash)">05 · Module Federation en una imagen</div><h2 class="r" style="--d:1"><code style="font-size:.8em">remoteEntry.js</code> es el <span style="color:var(--dash)">menú del restaurante</span></h2></header>
+  <div class="mfs">
+    <div class="r" style="--d:2">
+      <ol class="steps" id="mfSteps">
+        <li><span>El navegador abre la app y carga el <b>Host</b>.</span></li>
+        <li><span>El Host registra lo que comparte: <b>React 18</b>.</span></li>
+        <li><span>El usuario entra a <code>/dashboard</code> → el Host pide el <b>menú</b> del Snack (<code>remoteEntry.js</code>).</span></li>
+        <li><span>Negociación: Dashboard necesita <code>react ^18</code> → se <b>reutiliza</b> el del Host.</span></li>
+        <li><span>El Host pide <code>./Widget</code> → solo se descarga el código del widget, <b>no React</b>.</span></li>
+        <li><span>El widget se pinta dentro del Host. Para el usuario es <b>una sola app</b>.</span></li>
+      </ol>
+      <div class="row" style="margin-top:16px"><button class="btn primary" id="mfNext">Siguiente paso →</button><button class="btn ghost" id="mfReset">Reiniciar</button></div>
+    </div>
+    <div class="dg r" style="--d:3" id="mfDg">
+      <div class="node c-host" id="nHost" style="left:0;top:0;width:400px;height:340px">
+        <div class="nt"><span>Navegador · Host</span><span style="color:var(--host)">app.empresa.com</span></div>
+        <div class="minihost" style="height:272px"><div class="mt">Header · Navegación (Host)</div><div class="ms" id="nSlot"><span class="ph2">slot vacío</span><div class="wdg"><div style="font:700 13px var(--mono);color:var(--dash)">dashboard/Widget</div><div class="wb"><i style="height:40%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:90%"></i><i style="height:65%"></i></div></div></div></div>
+      </div>
+      <div class="node c-dash" id="nCdn" style="left:490px;top:0;width:410px;height:160px">
+        <div class="nt"><span>CDN · Snack Dashboard</span><span style="color:var(--dash)">/remotes/dashboard/</span></div>
+        <div class="files"><div id="fEntry"><span>remoteEntry.js</span><span>el menú</span></div><div id="fWidget"><span>widget.8f2a1c.js</span><span>el platillo</span></div></div>
+      </div>
+      <div class="node c-tx" id="nMenu" style="left:490px;top:190px;width:410px;height:150px">
+        <div class="nt"><span>Lo que dice el menú</span><span style="color:var(--tx)">contrato</span></div>
+        <div class="menu"><div><span class="k">exposes</span>  → <span class="s">'./Widget'</span>   <span class="dim">// lo que ofrece</span></div><div><span class="k">shared</span>   → <span class="s">react ^18</span>   <span class="dim">// lo que necesita</span></div><div style="padding-left:96px"><span class="s">singleton</span> <span class="dim">// una sola copia</span></div></div>
+      </div>
+      <div class="node c-host" id="nScope" style="left:0;top:375px;width:900px;height:140px">
+        <div class="nt"><span>Share scope · dependencias compartidas en la página</span><span>negociación de versiones</span></div>
+        <div class="scope"><span class="pill c-host" id="pR">react 18.3 · registrado por el Host</span><span class="pill c-dash" id="pNeg">dashboard pide react ^18 → ✓ compatible, se reutiliza</span><span class="pill c-dash" id="pOne">1 sola copia de React en la página</span></div>
+      </div>
+      <svg class="arrows" viewBox="0 0 900 520" preserveAspectRatio="none">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#818cf8"/></marker><marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2dd4bf"/></marker></defs>
+        <path id="aGet" d="M402 70 C 440 70, 450 60, 486 60" stroke="#818cf8" marker-end="url(#ah)"/>
+        <text id="tGet" x="400" y="48" fill="#818cf8">GET menú</text>
+        <path id="aChunk" d="M486 120 C 450 140, 440 200, 402 220" stroke="#2dd4bf" marker-end="url(#ah2)"/>
+        <text id="tChunk" x="300" y="200" fill="#2dd4bf">solo el widget</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- 16 · MEZCLAR -->
+<section class="slide" data-title="Frameworks y versiones">
+  <header class="sh" style="margin-bottom:24px"><div class="kicker r" style="--k:var(--dash)">06 · Lo que nos permite</div><h2 class="r" style="--d:1">React 18, React 19 y Angular <span style="color:var(--dash)">en el mismo Host</span></h2></header>
+  <div class="mix">
+    <div class="browser r" style="--d:2">
+      <div class="bbar"><i></i><i></i><i></i><div class="url">https://<b>app.empresa.com</b></div></div>
+      <div class="app" style="grid-template-columns:150px 1fr">
+        <div class="top"><div class="logo"><i></i>Host · React 18</div><div class="avatar"><span class="tag c-host">react 18 compartido</span></div></div>
+        <div class="side"><span class="nav c-dash"><i></i>Dashboard</span><span class="nav c-tx"><i></i>Transacc.</span><span class="nav c-cus"><i></i>Clientes</span><span class="nav c-rep"><i></i>Reportes</span></div>
+        <div class="slot" style="padding:14px">
+          <div class="quad">
+            <div class="q c-dash"><span class="rlabel">Dashboard</span><div class="qi"><b>React 18</b> · mismo equipo de plataforma<br>Usa el React del Host</div><div class="rinst"><span class="tag c-host">React 18 (compartido)</span></div></div>
+            <div class="q c-tx" id="qTx"><span class="rlabel">Transacciones</span><div class="qi"><b>React 19</b> · equipo nuevo<br>Quiere usar <code>use()</code> y Actions</div><div class="okmsg" id="qTxOk">✓ Monta su propio React 19 en un nodo que le da el Host</div><div class="errmsg">TypeError: use is not a function<br>El Host le sirvió React 18</div><div class="rinst" id="qTxInst"></div></div>
+            <div class="q c-cus"><span class="rlabel">Clientes</span><div class="qi"><b>Angular</b> · otro framework<br>Entra como Web Component:<br><code>&lt;app-clientes&gt;</code></div><div class="rinst"><span class="tag c-cus">Angular (aislado)</span></div></div>
+            <div class="q c-rep"><span class="rlabel">Reportes</span><div class="qi"><b>React 18</b> · otro equipo, otro repo<br>Se despliega por su cuenta</div><div class="rinst"><span class="tag c-host">React 18 (compartido)</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="r" style="--d:3">
+      <h3 style="font-size:22px">Transacciones usa React 19. ¿Qué hacemos con React?</h3>
+      <div class="choice" id="mixChoice">
+        <button class="opt c-bad" data-m="share" style="--c:var(--bad)"><b>Compartir el React del Host</b><span>Una sola copia para todos</span></button>
+        <button class="opt" data-m="iso" style="--c:var(--ok)"><b>Aislarlo: que traiga su propio React</b><span>El Host le da un nodo del DOM y el Snack monta ahí su árbol</span></button>
+      </div>
+      <div class="res" id="mixRes">Elige una opción para ver qué pasa.</div>
+      <div class="mini-cmp">
+        <div><b style="color:var(--host)">Compartir</b>Menos KB y el contexto cruza… pero todos quedan atados a la misma versión.</div>
+        <div><b style="color:var(--ok)">Aislar</b>Versión libre y migraciones por partes. Pagas KB extra y te comunicas por contrato.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 17 · COMUNICACIÓN -->
+<section class="slide" data-title="Comunicación">
+  <header class="sh" style="margin-bottom:20px"><div class="kicker r" style="--k:var(--tx)">07 · Comunicación</div><h2 class="r" style="--d:1">Los Snacks se hablan <span style="color:var(--tx)">por contrato</span>, sin conocerse</h2></header>
+  <div class="cm r" style="--d:2" id="cm">
+    <div class="hostbar"><span><span class="tag c-host">Host</span>&nbsp; da contexto a todos: usuario, idioma, permisos</span><span class="mono dim" style="font-size:14px">URL: <span id="cmUrl" style="color:var(--text)">/clientes</span></span></div>
+    <div class="cbox l c-cus"><span class="rlabel">Clientes · Angular</span>
+      <button class="crow" data-n="Ana López" data-id="42">Ana López <span>#42</span></button>
+      <button class="crow" data-n="Luis Pérez" data-id="57">Luis Pérez <span>#57</span></button>
+      <button class="crow" data-n="Marta Ruiz" data-id="63">Marta Ruiz <span>#63</span></button>
+    </div>
+    <div class="bus" id="bus"><div>window · <b style="color:var(--text)">CustomEvent</b><br><span class="evt" id="evtTxt">clientes:seleccionado { id: 42 }</span></div></div>
+    <div class="cbox rt c-tx"><span class="rlabel">Transacciones · React 19</span><div class="txv" id="txv">Esperando un cliente…<br><span class="dim">No sabe que Clientes existe ni en qué framework está.</span></div></div>
+    <div class="pkt" id="pkt"></div>
+  </div>
+  <div class="mechs">
+    <div class="mech r" style="--d:3"><h3><i>1</i>La URL</h3><p>El estado navegable (<code>/clientes/42</code>) vive en la URL: se puede compartir y recargar.</p></div>
+    <div class="mech r" style="--d:4"><h3><i>2</i>Props al montar</h3><p>El Host entrega datos al Snack al montarlo: usuario, idioma, permisos.</p></div>
+    <div class="mech r" style="--d:5"><h3><i>3</i>Eventos</h3><p>Un Snack avisa algo y quien le interese escucha. Nombre + payload tipado = contrato.</p></div>
+  </div>
+  <p class="r" style="--d:6;margin-top:14px;font-size:16.5px"><b style="color:var(--bad)">Regla:</b> entre apps solo cruzan <b>datos y funciones planas</b>. Nunca componentes, hooks ni un store global compartido.</p>
+</section>
+
+<!-- 18 · TRADE-OFFS -->
+<section class="slide" data-title="Trade-offs">
+  <header class="sh" style="margin-bottom:24px"><div class="kicker r" style="--k:var(--tx)">07 · Costos</div><h2 class="r" style="--d:1">Lo que <span style="color:var(--ok)">ganas</span> y lo que <span style="color:var(--bad)">pagas</span></h2></header>
+  <div class="to">
+    <div class="card r" style="--d:2;border-color:rgba(52,211,153,.35)">
+      <h3><i style="background:rgba(52,211,153,.18);color:var(--ok)">+</i>Ganas</h3>
+      <div class="lst" style="--c:var(--ok)">
+        <div><b>Autonomía:</b> cada equipo publica a su ritmo.</div>
+        <div><b>Deploys pequeños</b> y frecuentes, con menos riesgo.</div>
+        <div><b>Aislamiento de fallos:</b> si un Snack cae, el resto sigue.</div>
+        <div><b>Migraciones por partes:</b> lo nuevo convive con lo viejo.</div>
+        <div><b>Libertad tecnológica</b> (con límites acordados).</div>
+        <div><b>Código acotado</b> por dominio: más fácil de entender.</div>
+      </div>
+    </div>
+    <div class="card r" style="--d:3;border-color:rgba(248,113,113,.35)">
+      <h3><i style="background:rgba(248,113,113,.18);color:var(--bad)">−</i>Pagas</h3>
+      <div class="lst" style="--c:var(--bad)">
+        <div><b>Complejidad operativa:</b> versiones, contratos, fallos de red.</div>
+        <div><b>Más pipelines</b> e infraestructura que mantener.</div>
+        <div><b>Riesgo de UX inconsistente</b> sin un design system.</div>
+        <div><b>Performance:</b> dependencias que se descargan dos veces.</div>
+        <div><b>Debugging distribuido:</b> ¿qué Snack falló y en qué versión?</div>
+        <div><b>Testing de integración</b> entre apps.</div>
+      </div>
+    </div>
+  </div>
+  <div class="anti r" style="--d:5"><span class="lbl">Anti-patterns</span><span class="tag">compartir todas las dependencias</span><span class="tag">Snacks diminutos</span><span class="tag">Host con lógica de negocio</span><span class="tag">store global compartido</span><span class="tag">URLs de Snacks fijas en el build</span><span class="tag">desplegar todo junto</span></div>
+</section>
+
+<!-- 19 · ¿LO NECESITAMOS? -->
+<section class="slide" data-title="¿Lo necesitamos?">
+  <header class="sh" style="margin-bottom:24px"><div class="kicker r" style="--k:var(--tx)">07 · Cuándo NO</div><h2 class="r" style="--d:1">¿De verdad necesitamos micro frontends?</h2></header>
+  <div class="quiz">
+    <div class="qq r" style="--d:2" id="quiz">
+      <div class="qrow"><span>¿Hay <b>varios equipos</b> trabajando en el mismo frontend?</span><div class="yn"><button data-v="1">Sí</button><button data-v="0">No</button></div></div>
+      <div class="qrow"><span>¿Los equipos se <b>bloquean</b> entre sí para publicar?</span><div class="yn"><button data-v="1">Sí</button><button data-v="0">No</button></div></div>
+      <div class="qrow"><span>¿Los dominios cambian a <b>ritmos distintos</b>?</span><div class="yn"><button data-v="1">Sí</button><button data-v="0">No</button></div></div>
+      <div class="qrow"><span>¿Hay que <b>migrar algo legado</b> por partes?</span><div class="yn"><button data-v="1">Sí</button><button data-v="0">No</button></div></div>
+      <div class="qrow"><span>¿Podemos <b>operar</b> más pipelines, CDN y monitoreo?</span><div class="yn"><button data-v="1">Sí</button><button data-v="0">No</button></div></div>
+    </div>
+    <div class="r" style="--d:3">
+      <div class="card">
+        <div class="mono dim" style="font-size:13px;letter-spacing:.1em;text-transform:uppercase">Veredicto</div>
+        <div class="meter"><i id="qMeter"></i></div>
+        <div class="mscale"><span>Monolito modular</span><span>Evaluar</span><span>Micro frontends</span></div>
+        <div class="vtitle" id="qTitle">Responde las preguntas</div>
+        <p id="qText" style="font-size:18px;margin:0">No hay una respuesta universal: depende de la organización, no de la tecnología.</p>
+      </div>
+      <div class="callout" style="--c:var(--host);margin-top:18px"><span class="ic">≈</span><span><b>Monolito modular:</b> un solo deploy, pero con límites claros entre dominios (por ejemplo, con boundaries de Nx). Da gran parte del orden sin la complejidad de runtime.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 21 · RESUMEN -->
+<section class="slide" data-title="Resumen">
+  <header class="sh" style="margin-bottom:26px"><div class="kicker r">Resumen</div><h2 class="r" style="--d:1">Cinco ideas para llevarse</h2></header>
+  <div class="sum">
+    <div class="ideas">
+      <div class="idea c-host r" style="--d:2"><i>1</i><span>Resuelven un problema <b>organizacional</b>: equipos que se bloquean.</span></div>
+      <div class="idea c-dash r" style="--d:3"><i>2</i><span>Se divide por <b>dominio de negocio</b>, con un equipo dueño.</span></div>
+      <div class="idea c-tx r" style="--d:4"><i>3</i><span>Un <b>Host</b> contenedor y <b>Snacks</b> que se cargan en runtime.</span></div>
+      <div class="idea c-cus r" style="--d:5"><i>4</i><span>Sin <b>deploy independiente</b> es un monolito distribuido.</span></div>
+      <div class="idea c-rep r" style="--d:6"><i>5</i><span>Permiten mezclar versiones y frameworks… <b>a un costo</b>.</span></div>
+    </div>
+    <div class="card r" style="--d:4">
+      <div class="kicker" style="--k:var(--dash);margin-bottom:18px">Próxima sesión · implementación</div>
+      <ul class="next" style="padding-left:22px;margin:0">
+        <li>Configurar Module Federation: <code>exposes</code> y <code>shared</code>.</li>
+        <li><code>singleton</code>, <code>requiredVersion</code> y la negociación de versiones.</li>
+        <li>Routing entre el Host y los Snacks.</li>
+        <li>Carga dinámica, fallbacks y errores de carga.</li>
+        <li>Deploy en CDN y caché de <code>remoteEntry.js</code>.</li>
+        <li>Versionar contratos sin romper a nadie.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 22 · PREGUNTAS -->
+<section class="slide" data-title="Preguntas">
+  <div class="end">
+    <div>
+      <div class="kicker r" style="justify-content:center">Gracias</div>
+      <h1 class="r" style="--d:1">¿<span class="grad">Preguntas</span>?</h1>
+      <p class="lead r" style="--d:2">Hoy: el <b>qué</b> y el <b>por qué</b>. La próxima: el <b>cómo</b>.</p>
+      <div class="keys r" style="--d:3"><span><kbd>←</kbd><kbd>→</kbd>navegar</span><span><kbd>F</kbd>pantalla completa</span><span><kbd>Home</kbd>inicio</span></div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<div id="ui"><button id="prevB" aria-label="Anterior">‹</button><span id="count">1 / 19</span><button id="nextB" aria-label="Siguiente">›</button><button id="fsB" aria-label="Pantalla completa">⤢</button></div>
+
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const slides = $$('.slide');
+  const N = slides.length;
+  let cur = 0;
+
+  // footers
+  slides.forEach((s, i) => {
+    if (i === 0 || i === N - 1) return;
+    const f = document.createElement('footer');
+    f.className = 'sf';
+    f.innerHTML = `<span class="row" style="gap:12px"><span class="dots"><i></i><i></i><i></i><i></i><i></i></span>Micro Frontends · Fundamentos</span>`;
+    s.appendChild(f);
+  });
+
+  function fit() {
+    const s = Math.min(innerWidth / 1600, innerHeight / 900);
+    document.documentElement.style.setProperty('--s', s);
+  }
+  addEventListener('resize', fit); fit();
+
+  function go(n) {
+    n = Math.max(0, Math.min(N - 1, n));
+    slides.forEach((s, i) => { s.classList.toggle('active', i === n); s.classList.toggle('past', i < n); });
+    cur = n;
+    $('#progress').style.width = ((n + 1) / N * 100) + '%';
+    $('#count').textContent = `${n + 1} / ${N}`;
+    try { history.replaceState(null, '', '#' + (n + 1)); } catch (_) { /* iframe/srcdoc: sin URL por slide */ }
+    slides[n].dispatchEvent(new CustomEvent('enter'));
+  }
+  const next = () => go(cur + 1), prev = () => go(cur - 1);
+
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (k === ' ' && e.target.closest('button')) return;
+    if (['ArrowRight', 'PageDown', ' '].includes(k)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp'].includes(k)) { e.preventDefault(); prev(); }
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(N - 1);
+    else if (k === 'f' || k === 'F') toggleFs();
+  });
+  function toggleFs() {
+    try {
+      const p = !document.fullscreenElement ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.();
+      p?.catch?.(() => {});
+    } catch (_) {}
+  }
+  $('#nextB').onclick = next; $('#prevB').onclick = prev; $('#fsB').onclick = toggleFs;
+  let tx = null;
+  addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  addEventListener('touchend', e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) (dx < 0 ? next : prev)(); tx = null; });
+  $$('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go - 1)));
+
+  // ---------- 3 · monolith ----------
+  $('#breakA').onclick = () => {
+    $$('#teamsA .team').forEach(t => {
+      const bad = t.dataset.t === 'contratos';
+      t.classList.toggle('bad', bad); t.classList.toggle('wait', !bad);
+      t.querySelector('.st').textContent = bad ? '✗ test roto' : '⏳ esperando';
+    });
+    $('#pipeA').classList.add('bad');
+    $('#pipeAState').textContent = 'Bloqueado · 4 equipos esperan por 1 error';
+  };
+  $('#resetA').onclick = () => {
+    $$('#teamsA .team').forEach(t => { t.classList.remove('bad', 'wait'); t.querySelector('.st').textContent = '✓ listo'; });
+    $('#pipeA').classList.remove('bad'); $('#pipeAState').textContent = 'Listo para desplegar';
+  };
+
+  // ---------- 4 · mall ----------
+  $$('#stores .store').forEach(s => {
+    let v = 1, busy = false;
+    s.addEventListener('click', () => {
+      if (busy) return; busy = true;
+      s.classList.remove('fresh'); s.classList.add('reno');
+      setTimeout(() => {
+        s.classList.remove('reno'); s.classList.add('fresh');
+        s.querySelector('.ver').textContent = 'v' + (++v); busy = false;
+        setTimeout(() => s.classList.remove('fresh'), 2200);
+      }, 2200);
+    });
+  });
+
+  // ---------- 8 · live host ----------
+  const R = {
+    dashboard: { label: 'Dashboard', cls: 'c-dash', tech: 'React 18', ver: '1.3.0', share: 'react ^18 → reutiliza el React del Host', ms: 84 },
+    transactions: { label: 'Transacciones', cls: 'c-tx', tech: 'React 19', ver: '2.0.1', share: 'trae su propio React 19 (aislado)', ms: 132 },
+    customers: { label: 'Clientes', cls: 'c-cus', tech: 'Angular', ver: '0.9.4', share: 'Angular propio · Web Component', ms: 158 },
+    reports: { label: 'Reportes', cls: 'c-rep', tech: 'React 18', ver: '1.1.0', share: 'react ^18 → reutiliza el React del Host', ms: 97 }
+  };
+  const routes = { dashboard: '/dashboard', transactions: '/transacciones', customers: '/clientes', reports: '/reportes' };
+  const views = {
+    dashboard: () => `<div class="kpis"><div class="kpi"><small>Saldo total</small><b>$1.24M</b></div><div class="kpi"><small>Rendimiento</small><b class="ok">+8.2%</b></div><div class="kpi"><small>Órdenes hoy</small><b>312</b></div></div>
+      <div class="bars">${[40, 62, 48, 75, 58, 88, 70, 92].map((h, i) => `<i style="height:${h}%;animation-delay:${i * 50}ms"></i>`).join('')}</div>`,
+    transactions: () => `<table class="tbl"><thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th></tr></thead><tbody>
+      ${[['18 dic', 'Compra · AAPL', '-$12,400'], ['17 dic', 'Depósito SPEI', '+$50,000'], ['16 dic', 'Venta · BIMBOA', '+$8,920'], ['15 dic', 'Comisión', '-$45'], ['14 dic', 'Dividendo · WALMEX', '+$1,210'], ['13 dic', 'Compra · CETES 28d', '-$20,000']]
+        .map(r => `<tr><td class="muted">${r[0]}</td><td>${r[1]}</td><td class="${r[2][0] === '+' ? 'ok' : ''}">${r[2]}</td></tr>`).join('')}</tbody></table>`,
+    customers: () => `<div class="clist">${[['AL', 'Ana López', '#42'], ['LP', 'Luis Pérez', '#57'], ['MR', 'Marta Ruiz', '#63'], ['JG', 'Jorge Gil', '#71'], ['SC', 'Sofía Castro', '#88']]
+      .map(c => `<div class="cli"><i>${c[0]}</i>${c[1]}<span>${c[2]}</span></div>`).join('')}</div>`,
+    reports: () => `<svg viewBox="0 0 600 300" style="width:100%;height:330px"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c084fc" stop-opacity=".45"/><stop offset="1" stop-color="#c084fc" stop-opacity="0"/></linearGradient></defs>
+      ${[60, 120, 180, 240].map(y => `<line x1="0" x2="600" y1="${y}" y2="${y}" stroke="#26315c"/>`).join('')}
+      <path d="M0 240 L80 200 L160 215 L240 150 L320 165 L400 100 L480 120 L600 55 L600 300 L0 300Z" fill="url(#rg)"/>
+      <path d="M0 240 L80 200 L160 215 L240 150 L320 165 L400 100 L480 120 L600 55" fill="none" stroke="#c084fc" stroke-width="3"/></svg>`
+  };
+  let liveTok = 0, fail = false, reqs = 0;
+  const log = $('#netLog');
+  function ln(html, cls = '') { const d = document.createElement('div'); d.className = 'ln ' + cls; d.innerHTML = html; log.appendChild(d); while (log.children.length > 18) log.firstChild.remove(); }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function load(k) {
+    const tok = ++liveTok, r = R[k];
+    $$('#liveNav .nav').forEach(n => n.classList.toggle('on', n.dataset.r === k));
+    $('#liveUrl').textContent = routes[k];
+    $('#liveUrl').style.color = getComputedStyle(document.querySelector('.' + r.cls)).getPropertyValue('--c');
+    const slot = $('#liveSlot');
+    slot.innerHTML = '<div class="skel"><i style="width:40%"></i><i></i><i class="b"></i><i style="width:70%"></i></div>';
+    ln(`<span class="sep">──</span> navegación a <b style="color:var(--text)">${routes[k]}</b>`);
+    await wait(350); if (tok !== liveTok) return;
+    reqs++; $('#netCount').textContent = reqs + ' peticiones';
+    const failing = k === 'reports' && fail;
+    ln(`<span class="m">GET</span> /remotes/${k}/remoteEntry.js <span class="dim">…</span>`);
+    await wait(failing ? 900 : r.ms * 4); if (tok !== liveTok) return;
+    if (failing) {
+      ln(`<span class="bad">✗ 404 Not Found</span> <span class="dim">· remoteEntry no disponible</span>`);
+      ln(`<span class="warn">↳ el Host muestra un fallback; lo demás sigue funcionando</span>`);
+      slot.innerHTML = `<div class="fallback"><div><h3>Reportes no está disponible ahora</h3><p style="font-size:16px;margin:0 0 18px">El resto de la plataforma sigue funcionando.<br>El header, el menú y los demás Snacks no se enteran.</p><button class="btn sm" id="retryRep">Reintentar</button></div></div>`;
+      $('#retryRep').onclick = () => load('reports');
+      return;
+    }
+    ln(`<span class="ok">200</span> <span class="dim">${r.ms}ms · el "menú" del Snack</span>`);
+    await wait(320); if (tok !== liveTok) return;
+    ln(`<span class="dim">init →</span> ${r.share}`);
+    await wait(320); if (tok !== liveTok) return;
+    reqs++; $('#netCount').textContent = reqs + ' peticiones';
+    ln(`<span class="m">GET</span> /remotes/${k}/app.${Math.random().toString(16).slice(2, 8)}.js <span class="ok">200</span>`);
+    await wait(280); if (tok !== liveTok) return;
+    ln(`<span class="ok">✓ montado</span> ${r.label} <span class="dim">v${r.ver}</span>`);
+    slot.innerHTML = `<div class="remote ${r.cls}"><span class="rlabel">Snack · ${k}</span><span class="rlabel2">${r.tech} · v${r.ver}</span>${views[k]()}</div>`;
+  }
+  $$('#liveNav .nav').forEach(n => n.addEventListener('click', () => load(n.dataset.r)));
+  $('#failSw').onclick = () => { fail = !fail; $('#failSw').classList.toggle('on', fail); if (fail) load('reports'); };
+  $('#clearNet').onclick = () => { log.innerHTML = ''; reqs = 0; $('#netCount').textContent = '0 peticiones'; };
+  slides[7].addEventListener('enter', () => { if (!$('#liveSlot').children.length) load('dashboard'); });
+
+  // ---------- 9 · lanes ----------
+  let deploys = 0;
+  const bump = v => { const p = v.slice(1).split('.').map(Number); p[1]++; p[2] = 0; return 'v' + p.join('.'); };
+  $$('#lanes .lane').forEach(l => {
+    l.querySelector('button').addEventListener('click', () => {
+      const tr = l.querySelector('.track');
+      const d = document.createElement('span'); d.className = 'dp'; tr.appendChild(d);
+      if (tr.children.length > 14) tr.firstElementChild.remove();
+      const v = l.querySelector('.v'); v.textContent = bump(v.textContent);
+      deploys++; $('#stDeploys').textContent = deploys;
+      l.classList.add('flash'); setTimeout(() => l.classList.remove('flash'), 900);
+      const name = l.querySelector('.nm div').firstChild.textContent.trim();
+      const t = $('#toast'); t.className = 'toast go ' + [...l.classList].find(c => c.startsWith('c-'));
+      t.innerHTML = l.dataset.k === 'host'
+        ? `🚀 <b>Host ${v.textContent}</b> publicado en / · los Snacks no se tocan`
+        : `🚀 <b>${name} ${v.textContent}</b> → /remotes/${l.dataset.k}/ · Host intacto · el usuario recarga y ve la versión nueva`;
+    });
+  });
+
+  // ---------- 12 · strategies ----------
+  const S = [
+    { n: 'Build-time', t: 'Paquetes npm', at: 0, ex: '@empresa/dashboard@1.4.0 en el package.json del Host', how: 'Cada parte se publica como paquete y el Host la <b>instala y compila</b> junto con todo lo demás.', pro: ['Simple y conocido', 'Tipos y tooling de siempre', 'Un solo bundle optimizado'], con: ['Cada cambio obliga a <b>rebuild y redeploy del Host</b>', 'Vuelve el release coordinado'], ind: false },
+    { n: 'Servidor / Edge', t: 'Composición en servidor', at: 1, ex: 'Next.js Multi-Zones · SSI · ESI en el CDN', how: 'El HTML de cada parte se <b>arma en el servidor o en el CDN</b> antes de llegar al navegador.', pro: ['Buen SEO y primera carga rápida', 'Cada parte puede desplegarse sola'], con: ['Necesita infraestructura de servidor', 'La interacción entre partes en el cliente es limitada'], ind: true },
+    { n: 'iframes', t: 'Una página dentro de otra', at: 2, ex: '<iframe src="https://reportes.empresa.com">', how: 'Cada app es una <b>página completa aparte</b> que se incrusta en el Host.', pro: ['Aislamiento total de JS y CSS', 'Cualquier tecnología, incluso legado'], con: ['Sufren UX, routing, accesibilidad y responsive', 'Dependencias cargadas N veces', 'Comunicación solo por postMessage'], ind: true },
+    { n: 'Runtime JS', t: 'Module / Native Federation', at: 2, ex: 'El Host descarga remoteEntry.js del Snack en el navegador', how: 'El Host <b>descarga el código del Snack en el navegador</b> cuando lo necesita y lo monta en su propio DOM, compartiendo dependencias.', pro: ['Se siente como una sola app', 'Comparte React y librerías', 'Deploy independiente real'], con: ['Complejidad operativa: versiones, contratos, fallos de red', 'Requiere disciplina en lo que se comparte'], ind: true },
+    { n: 'Web Components', t: 'Estándar del navegador', at: 2, ex: '<app-clientes customer-id="42"></app-clientes>', how: 'Cada app se empaqueta como un <b>Custom Element</b>; el Host lo usa como si fuera una etiqueta HTML más.', pro: ['Agnóstico de framework', 'Shadow DOM aísla estilos', 'Contrato = atributos y eventos'], con: ['Cada framework viaja en su propio bundle', 'Pasar datos complejos es menos cómodo', 'SSR más difícil'], ind: true },
+    { n: 'Orquestador', t: 'single-spa', at: 2, ex: 'registerApplication("clientes", …, location => …)', how: 'Una capa que <b>registra las apps y decide cuándo montarlas o desmontarlas</b> según la ruta. Se combina con import maps o Module Federation.', pro: ['Muchos frameworks conviviendo', 'Ciclo de vida estandarizado (mount / unmount)'], con: ['Otra pieza de infraestructura que aprender', 'Configuración inicial más pesada'], ind: true }
+  ];
+  const tabs = $('#stratTabs'), det = $('#stratDetail');
+  const esc = s => s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function showS(i) {
+    $$('.tab', tabs).forEach((t, j) => t.classList.toggle('on', i === j));
+    const s = S[i];
+    det.innerHTML = `<h3>${s.t}</h3><div class="ex">${esc(s.ex)}</div>
+      <div class="when">${['Build', 'Servidor / Edge', 'Navegador'].map((w, j) => `<div class="${j === s.at ? 'on' : ''}"><i></i>${w}</div>`).join('')}</div>
+      <div class="how">${s.how}</div>
+      <div class="pc"><div><h4 class="ok">A favor</h4><ul>${s.pro.map(p => `<li>${p}</li>`).join('')}</ul></div><div><h4 class="bad">En contra</h4><ul>${s.con.map(p => `<li>${p}</li>`).join('')}</ul></div></div>
+      <div class="indep">¿Permite despliegue independiente? ${s.ind ? '<span class="tag" style="--c:var(--ok)">✓ Sí</span>' : '<span class="tag" style="--c:var(--bad)">✗ No</span>'}</div>`;
+  }
+  S.forEach((s, i) => { const b = document.createElement('button'); b.className = 'tab'; b.innerHTML = `${s.n}<small>${['build', 'servidor', 'navegador'][s.at]}</small>`; b.onclick = () => showS(i); tabs.appendChild(b); });
+  showS(3);
+
+  // ---------- 15 · MF steps ----------
+  let step = 0;
+  const lis = $$('#mfSteps li');
+  function renderMf() {
+    lis.forEach((li, i) => { li.classList.toggle('done', i < step - 1); li.classList.toggle('cur', i === step - 1); });
+    const on = (id, c) => $('#' + id).classList.toggle('on', c);
+    $('#nHost').classList.toggle('lit', step === 1 || step === 6);
+    $('#nCdn').classList.toggle('hidden', step < 3); $('#nCdn').classList.toggle('lit', step === 3 || step === 5);
+    $('#nMenu').classList.toggle('hidden', step < 3); $('#nMenu').classList.toggle('lit', step === 3);
+    $('#nScope').classList.toggle('hidden', step < 2); $('#nScope').classList.toggle('lit', step === 2 || step === 4);
+    $('#fEntry').classList.toggle('hl', step === 3); $('#fWidget').classList.toggle('hl', step === 5);
+    on('pR', step >= 2); on('pNeg', step >= 4); on('pOne', step >= 4);
+    on('aGet', step === 3); on('tGet', step === 3); on('aChunk', step === 5); on('tChunk', step === 5);
+    on('nSlot', step >= 6);
+    $('#mfNext').textContent = step >= 6 ? 'Listo ✓' : (step === 0 ? 'Empezar →' : 'Siguiente paso →');
+  }
+  $('#mfNext').onclick = () => { if (step < 6) { step++; renderMf(); } };
+  $('#mfReset').onclick = () => { step = 0; renderMf(); };
+  renderMf();
+
+  // ---------- 16 · mix ----------
+  $$('#mixChoice .opt').forEach(o => o.addEventListener('click', () => {
+    $$('#mixChoice .opt').forEach(x => x.classList.toggle('on', x === o));
+    const q = $('#qTx'), res = $('#mixRes'), inst = $('#qTxInst');
+    if (o.dataset.m === 'share') {
+      q.classList.remove('err'); void q.offsetWidth; q.classList.add('err');
+      inst.innerHTML = '<span class="tag" style="--c:var(--bad)">React 18 (no le alcanza)</span>';
+      res.className = 'res bad';
+      res.innerHTML = '<b style="color:#fecaca">💥 Se rompe.</b> El Host le sirve React 18 a un Snack que necesita APIs de React 19. Al revés también falla: React 19 eliminó APIs que una app de React 18 podría usar. <b style="color:#fecaca">Compartir obliga a todos a estar en la misma versión.</b>';
+    } else {
+      q.classList.remove('err');
+      inst.innerHTML = '<span class="tag c-tx">React 19 (propio)</span>';
+      res.className = 'res ok';
+      res.innerHTML = '<b style="color:#bbf7d0">✓ Funciona.</b> Conviven 2 Reacts: el 18 (Host, Dashboard, Reportes) y el 19, que <b>solo se descarga al entrar a Transacciones</b>. Lo que no cruza: contexto, hooks ni componentes — se comunican por contrato.';
+    }
+  }));
+
+  // ---------- 17 · comms ----------
+  const pkt = $('#pkt'), bus = $('#bus');
+  let ctok = 0;
+  $$('#cm .crow').forEach(b => b.addEventListener('click', async () => {
+    const t = ++ctok;
+    $$('#cm .crow').forEach(x => x.classList.toggle('on', x === b));
+    const id = b.dataset.id, name = b.dataset.n;
+    $('#evtTxt').textContent = `clientes:seleccionado { id: ${id} }`;
+    $('#cmUrl').textContent = `/clientes/${id}`;
+    pkt.style.transition = 'none'; pkt.style.left = '360px'; pkt.style.top = (b.offsetTop + 120 + 10) + 'px'; pkt.style.opacity = '1';
+    void pkt.offsetWidth; pkt.style.transition = '';
+    await wait(60); if (t !== ctok) return;
+    pkt.style.left = '490px'; pkt.style.top = '215px'; bus.classList.add('on');
+    await wait(750); if (t !== ctok) return;
+    pkt.style.left = '1090px'; pkt.style.top = '215px';
+    await wait(720); if (t !== ctok) return;
+    pkt.style.opacity = '0';
+    $('#txv').innerHTML = `Mostrando transacciones de<br><b>${name}</b> <span class="mono dim">#${id}</span><br><span class="dim">Escuchó el evento: solo conoce el contrato.</span>`;
+    await wait(1400); if (t !== ctok) return;
+    bus.classList.remove('on');
+  }));
+
+  // ---------- 19 · quiz ----------
+  const ans = [null, null, null, null, null];
+  $$('#quiz .qrow').forEach((row, i) => $$('button', row).forEach(b => b.addEventListener('click', () => {
+    $$('button', row).forEach(x => x.classList.toggle('on', x === b)); ans[i] = +b.dataset.v; verdict();
+  })));
+  function verdict() {
+    const answered = ans.filter(a => a !== null).length;
+    const yes = ans.filter(a => a === 1).length;
+    const m = $('#qMeter'), T = $('#qTitle'), P = $('#qText');
+    m.style.width = (yes / 5 * 100) + '%';
+    if (ans[0] === 0) {
+      m.style.width = '8%'; m.style.background = 'var(--host)';
+      T.textContent = 'Monolito modular'; P.innerHTML = 'Con <b>un solo equipo</b> casi nunca se necesitan. Ordena el código por dominios y ahórrate la complejidad.'; return;
+    }
+    if (answered < 5) { m.style.background = 'var(--dim)'; T.textContent = `${answered} de 5 respondidas…`; P.textContent = 'Sigue respondiendo.'; return; }
+    if (yes <= 2) { m.style.background = 'var(--host)'; T.textContent = 'Monolito modular'; P.innerHTML = 'El dolor no justifica el costo. Un <b>monolito modular</b> con límites claros te da gran parte del beneficio.'; }
+    else if (yes === 3 || ans[4] === 0) { m.style.background = 'var(--tx)'; T.textContent = 'Evaluar con cuidado'; P.innerHTML = ans[4] === 0 ? 'Hay motivos, pero <b>sin capacidad de operarlo</b> se convierte en un monolito distribuido. Empieza modular y extrae solo lo que más duele.' : 'Hay señales mixtas. Empieza modular y <b>extrae solo el dominio que más duele</b>.'; }
+    else { m.style.background = 'var(--ok)'; T.textContent = 'Micro frontends tiene sentido'; P.innerHTML = 'Varios equipos, ritmos distintos y capacidad para operarlo: aquí la <b>autonomía</b> paga la complejidad.'; }
+  }
+
+  // init
+  addEventListener('hashchange', () => { const n = parseInt(location.hash.slice(1), 10); if (Number.isFinite(n) && n - 1 !== cur) go(n - 1); });
+  let h = NaN;
+  try { h = parseInt(location.hash.slice(1), 10); } catch (_) {}
+  go(Number.isFinite(h) ? h - 1 : 0);
+})();
+</script>
+</body>
+</html>
